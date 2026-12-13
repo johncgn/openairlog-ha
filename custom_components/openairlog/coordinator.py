@@ -15,7 +15,7 @@ from .api import AuthFehler, OpenAirLogApi, OpenAirLogFehler, RateLimitFehler
 from .adsbdb import AdsbdbApi
 from .wetter import WetterApi
 from . import flughaefen
-from .dienstcodes import ist_simulator, kategorie_vorschlag
+from .dienstcodes import bereitschaft_vorschlag, ist_simulator, kategorie_vorschlag
 from .lufthansa import LhFehler, LufthansaApi, auswerten as lh_auswerten
 from .const import (
     CONF_WETTER, MAX_LAYOVER_WETTER, STANDARD_WETTER,
@@ -33,7 +33,8 @@ from .const import (
     CONF_STANDBY_MELDE_MIN,
     STANDARD_STANDBY_MELDE_MIN,
     CONF_CODES_RESERVE,
-    STANDARD_RESERVE_PRAEFIX,
+    BEREITSCHAFT_AB_BEGINN,
+    CONF_ANFAHRT_MIN,
     BEREITSCHAFT_FLUGHAFEN,
     BEREITSCHAFT_ZUHAUSE,
     STANDARD_BRIEFING_SIM_MIN,
@@ -175,17 +176,18 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
     def _bereitschaft(self, eintrag: dict) -> str | None:
         """Welche Art Bereitschaft? None, wenn es keine ist.
 
-        "zuhause"   = Reserve: man faehrt nur los, wenn man gerufen wird.
-        "flughafen" = Standby: man muss eine feste Zeit nach Beginn vor Ort sein.
+        Reihenfolge: eigene Liste "Reserve zuhause" aus den Optionen, dann
+        die Lufthansa-Symbolliste (sofern eingeschaltet), sonst Standby mit
+        Anreise - lieber einmal umsonst planen als den Standby verpassen.
         """
         if eintrag.get("kategorie") != KAT_STANDBY or eintrag.get("flugnummer"):
             return None
-        code = str(eintrag.get("code") or "").upper()
-        if CONF_CODES_RESERVE in self.optionen:
-            zuhause = code in self._codes(CONF_CODES_RESERVE)
-        else:
-            zuhause = code.startswith(STANDARD_RESERVE_PRAEFIX)
-        return BEREITSCHAFT_ZUHAUSE if zuhause else BEREITSCHAFT_FLUGHAFEN
+        code = str(eintrag.get("code") or "").upper().strip()
+        if code in self._codes(CONF_CODES_RESERVE):
+            return BEREITSCHAFT_ZUHAUSE
+        if self._lh_tabelle and (art := bereitschaft_vorschlag(code)):
+            return art
+        return BEREITSCHAFT_FLUGHAFEN
 
     @staticmethod
     def _schluessel(e: dict) -> tuple:
@@ -537,6 +539,7 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         puffer = timedelta(minutes=int(o.get(CONF_PUFFER_MIN, STANDARD_PUFFER_MIN)))
         standby_melde = timedelta(minutes=int(
             o.get(CONF_STANDBY_MELDE_MIN, STANDARD_STANDBY_MELDE_MIN)))
+        anfahrt = timedelta(minutes=int(o.get(CONF_ANFAHRT_MIN, 0) or 0))
         codes_sim = self._codes(CONF_CODES_SIM, STANDARD_CODES_SIM)
         turnaround = timedelta(minutes=int(o.get("turnaround_minuten", STANDARD_TURNAROUND_MIN)))
         basis = self._basis_codes(o.get("basis_flughafen")
@@ -600,10 +603,18 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
             # Bereitschaft weicht ab: Reserve zuhause braucht gar keine
             # Anreise, Standby erst eine feste Zeit NACH Beginn.
             bereitschaft = self._bereitschaft(erster)
+            # Wer naeher wohnt, als die Meldezeit erlaubt (z. B. in Frankfurt:
+            # 30 min Weg bei 90 min Meldezeit), wartet zuhause und faehrt nur
+            # los, wenn er gerufen wird - wie bei einer Reserve.
+            if (bereitschaft == BEREITSCHAFT_FLUGHAFEN and anfahrt
+                    and anfahrt <= standby_melde):
+                bereitschaft = BEREITSCHAFT_ZUHAUSE
             if bereitschaft == BEREITSCHAFT_ZUHAUSE:
                 vor_ort, puffer_min = None, 0
             elif bereitschaft == BEREITSCHAFT_FLUGHAFEN:
                 vor_ort, puffer_min = beginn + standby_melde, 0
+            elif bereitschaft == BEREITSCHAFT_AB_BEGINN:
+                vor_ort, puffer_min = beginn - puffer, int(puffer.total_seconds() // 60)
             else:
                 vor_ort, puffer_min = beginn - puffer, int(puffer.total_seconds() // 60)
             fertig.append({

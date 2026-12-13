@@ -38,10 +38,42 @@ def test_meldezeit_einstellbar(coordinator):
     assert k._umlaeufe(_plan())[1]["vor_ort"] == utc("2026-12-19T05:00")
 
 
-def test_eigene_reserveliste_hat_vorrang(coordinator):
-    # Wer REP als Standby behandeln will, traegt nur RB ein
-    k = coordinator(profil={"base_airport": "EDDF"}, optionen={"codes_reserve_zuhause": ["RB"]})
-    assert k._umlaeufe(_plan())[0]["bereitschaft"] == "flughafen"
+def test_eigene_reserveliste_ergaenzt_die_symbolliste(coordinator):
+    plan = [leg("XYZ_RES", None, "FRA", "FRA", "2026-12-17T05:00", "2026-12-17T23:00", kategorie="standby")]
+    k = coordinator(profil={"base_airport": "EDDF"}, optionen={"codes_reserve_zuhause": ["XYZ_RES"]})
+    assert k._umlaeufe(plan)[0]["bereitschaft"] == "zuhause"
+
+
+def test_unbekannter_bereitschaftscode_plant_mit_anreise(coordinator):
+    plan = [leg("XYZ", None, "FRA", "FRA", "2026-12-17T05:00", "2026-12-17T23:00", kategorie="standby")]
+    u = coordinator(profil={"base_airport": "EDDF"})._umlaeufe(plan)
+    assert u[0]["bereitschaft"] == "flughafen" and u[0]["vor_ort"] == utc("2026-12-17T06:30")
+
+
+def test_standby_airport_ab_beginn_vor_ort(coordinator):
+    plan = [leg("SBAO", None, "FRA", "FRA", "2026-12-17T05:00", "2026-12-17T17:00", kategorie="standby")]
+    u = coordinator(profil={"base_airport": "EDDF"}, optionen={"puffer_minuten": 15})._umlaeufe(plan)
+    assert u[0]["bereitschaft"] == "flughafen_ab_beginn"
+    assert u[0]["vor_ort"] == utc("2026-12-17T04:45")
+
+
+def test_gestrichene_reserve_ohne_anreise(coordinator):
+    for code in ("RCX", "RPU", "SCX", "RB_RCU_SB", "RES_SB", "RE12_F7"):
+        plan = [leg(code, None, "FRA", "FRA", "2026-12-17T05:00", "2026-12-17T17:00", kategorie="standby")]
+        assert coordinator(profil={"base_airport": "EDDF"})._umlaeufe(plan)[0]["bereitschaft"] == "zuhause", code
+
+
+def test_kurzer_weg_wartet_beim_standby_zuhause(coordinator):
+    # Wohnt in Frankfurt: 30 min Weg, 90 min Meldezeit -> nur bei Abruf los
+    k = coordinator(profil={"base_airport": "EDDF"}, optionen={"anfahrt_minuten": 30})
+    u = k._umlaeufe(_plan())
+    assert u[1]["bereitschaft"] == "zuhause" and u[1]["vor_ort"] is None
+
+
+def test_langer_weg_faehrt_zum_standby(coordinator):
+    # Wohnt in Koeln: 120 min Weg reichen nicht -> vorher losfahren
+    k = coordinator(profil={"base_airport": "EDDF"}, optionen={"anfahrt_minuten": 120})
+    assert k._umlaeufe(_plan())[1]["vor_ort"] == utc("2026-12-19T05:30")
 
 
 def test_auswahl_vor_der_reserve(coordinator):

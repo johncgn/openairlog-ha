@@ -158,6 +158,45 @@ def kategorie_vorschlag(code: str) -> str | None:
     return None
 
 
+# ------------------------------------------------------------- Bereitschaft
+# Wo verbringt man eine Bereitschaft? Laut Symbolliste (Stand 2026):
+#   zuhause             Reserve mit 12/13 h Vorlauf (REP, RES, REII, RE12,
+#                       RE13), Rufbereitschaft (RB_), sowie gestrichene oder
+#                       nicht gebrauchte Reserve/Standbys (RCU, RCX, RPU,
+#                       RPX, SCU, SCX) -> keine Anreise
+#   flughafen           Standby (SB_ ..., SBA): erst eine feste Zeit NACH
+#                       Beginn am Flughafen (Standard 90 min)
+#   flughafen_ab_beginn Standby Airport (SBAO), CRM wartet auf Einsatz
+#                       (CD_AP): ab Beginn vor Ort, wie ein normaler Dienst
+# Unbekannte Bereitschaftscodes gelten als "flughafen" - lieber mit Anreise
+# planen als den Standby verpassen.
+BEREITSCHAFT_EINZELCODES: dict[str, str] = {
+    "REP": "zuhause", "RES": "zuhause", "REII": "zuhause", "RB": "zuhause",
+    "RCU": "zuhause", "RCX": "zuhause", "RPU": "zuhause", "RPX": "zuhause",
+    "SCU": "zuhause", "SCX": "zuhause",
+    "SBA": "flughafen",
+    "SBAO": "flughafen_ab_beginn", "CD_AP": "flughafen_ab_beginn",
+}
+BEREITSCHAFT_PRAEFIXE: tuple[tuple[str, str], ...] = (
+    ("RES_", "zuhause"), ("RE12", "zuhause"), ("RE13", "zuhause"),
+    ("RB_", "zuhause"), ("RCU", "zuhause"), ("RCX", "zuhause"),
+    ("SB_", "flughafen"),
+)
+
+
+def bereitschaft_vorschlag(code: str) -> str | None:
+    """Art der Bereitschaft laut Symbolliste - None, wenn unbekannt."""
+    if not code:
+        return None
+    c = str(code).upper().strip()
+    if c in BEREITSCHAFT_EINZELCODES:
+        return BEREITSCHAFT_EINZELCODES[c]
+    for praefix, art in sorted(BEREITSCHAFT_PRAEFIXE, key=lambda p: -len(p[0])):
+        if c.startswith(praefix):
+            return art
+    return None
+
+
 def ist_simulator(code: str) -> bool:
     """Findet der Dienst im Simulator statt?
 

@@ -31,3 +31,13 @@ jobs:
       - run: pytest -q tests
       - name: Karte - JavaScript-Syntax
         run: node --check custom_components/openairlog/www/openairlog-card.js
+      # Rendert die Karte mit allen Sonderfaellen (kein Losfahren, nichts
+      # verfuegbar, kaputte Daten, fremde Zeitzone). Seit v0.7.2 Pflicht.
+      - name: Karte - Darstellung in allen Sonderfaellen
+        run: node tests/karte_test.js
+      # Release-Tag und Manifest muessen zusammenpassen
+      - name: Version passt zum Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(python3 -c "import json;print(json.load(open('custom_components/openairlog/manifest.json'))['version'])")
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "Manifest $v passt nicht zu ${GITHUB_REF_NAME}"; exit 1; }

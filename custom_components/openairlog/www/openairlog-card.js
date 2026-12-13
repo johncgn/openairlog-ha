@@ -4,7 +4,8 @@
 
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
-function d(v) { return v ? new Date(v) : null; }
+// "unknown"/"unavailable" oder Muell -> kein Datum (sonst stuerzt Intl ab)
+function d(v) { if (!v) return null; const x = new Date(v); return isNaN(x) ? null : x; }
 // Alle Zeiten in der Zeitzone von Home Assistant (hass.config.time_zone), nicht in der
 // des anzeigenden Geräts - sonst zeigt das Handy im Ausland Ortszeit statt Heimatzeit.
 let ZONE = "Europe/Berlin";
@@ -23,7 +24,7 @@ function tag(x) {
   const z = teileZ(x);
   return `${WT[z.wt]} ${String(z.t).padStart(2, "0")}.${String(z.m).padStart(2, "0")}.`;
 }
-function tagNr(x) { const z = teileZ(x); return Date.UTC(z.j, z.m - 1, z.t) / 86400000; }
+function tagNr(x) { if (!x || isNaN(x)) return NaN; const z = teileZ(x); return Date.UTC(z.j, z.m - 1, z.t) / 86400000; }
 function kalendertage(ziel) {
   // Kalendertage zaehlen, nicht 24-Stunden-Bloecke: Sonst ergaeben 59,5 h
   // "in 3 Tagen" und 57,5 h "in 2 Tagen", obwohl beides derselbe Tag ist.
@@ -252,7 +253,11 @@ class OpenAirLogCard extends HTMLElement {
       fuss.push(`<div class="fz"><ha-icon icon="mdi:train-car"></ha-icon>` +
         `<span>Losfahren <b class="${kl}">${restzeit(losD)}</b> um ${hhmm(losD)}</span></div>`);
     }
-    if (heim && heim.state) {
+    if (a.bereitschaft === "zuhause" && !imDienst) {
+      fuss.push(`<div class="fz"><ha-icon icon="mdi:home-account"></ha-icon>` +
+        `<span>${a.dienstcode || "Reserve"}: <b>Bereitschaft zuhause</b> – kein Losfahren</span></div>`);
+    }
+    if (heim && d(heim.state)) {
       const h = d(heim.state);
       fuss.push(`<div class="fz"><ha-icon icon="mdi:home-clock-outline"></ha-icon>` +
         `<span>Du bist <b>${tag(h)} um ${hhmm(h)}</b> zurück</span></div>`);

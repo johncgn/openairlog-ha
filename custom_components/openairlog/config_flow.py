@@ -138,11 +138,8 @@ class OpenAirLogOptionsFlow(OptionsFlow):
             for feld in ("codes_frei", "codes_standby", "codes_schulung",
                          CONF_CODES_SIM, CONF_CODES_WBT):
                 daten[feld] = _liste(daten.get(feld))
-            # Leer lassen = Standardregel (Bereitschaftscodes mit R = zuhause)
-            if not _liste(daten.get(CONF_CODES_RESERVE)):
-                daten.pop(CONF_CODES_RESERVE, None)
-            else:
-                daten[CONF_CODES_RESERVE] = _liste(daten.get(CONF_CODES_RESERVE))
+            # Ergaenzt die Lufthansa-Symbolliste um eigene Reserve-Codes
+            daten[CONF_CODES_RESERVE] = _liste(daten.get(CONF_CODES_RESERVE))
             daten[CONF_LH_TABELLE] = bool(daten.get(CONF_LH_TABELLE, STANDARD_LH_TABELLE))
             daten[CONF_WETTER] = bool(daten.get(CONF_WETTER, STANDARD_WETTER))
             for feld in (CONF_BRIEFING_MIN, CONF_DEBRIEFING_MIN,

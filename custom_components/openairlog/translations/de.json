@@ -48,7 +48,7 @@
           "codes_wbt": "Codes für Web Based Training (von zuhause)",
           "lufthansa_tabelle": "Lufthansa-Symbolliste verwenden",
           "wetter_layover": "Wetter an den Layover-Orten anzeigen",
-          "codes_reserve_zuhause": "Reserve zuhause – Codes ohne Losfahren (leer = alle mit R…)"
+          "codes_reserve_zuhause": "Zusätzliche Codes für Reserve zuhause (ohne Anreise)"
         }
       },
       "lufthansa": {

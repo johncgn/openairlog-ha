@@ -154,14 +154,21 @@ Die Bereitschaft ging in den Flug über — beides gehört zu einem Umlauf.
 
 ### Bereitschaft: zuhause oder am Flughafen
 
-Nicht jede Bereitschaft heißt losfahren:
+Nicht jede Bereitschaft heißt losfahren. Die Zuordnung folgt der
+Lufthansa-Symbolliste:
 
-- **Reserve zuhause** (REP, RES, RB_ … — standardmäßig alle Bereitschaftscodes
-  mit **R**): kein „Losfahren", keine Anreise, nicht „im Dienst". Der Dienst
-  bleibt als nächster Dienst sichtbar (`bereitschaft: zuhause`). Wird man
-  gerufen, steht ein Flug im Plan — der wird ganz normal geplant.
-- **Standby** (SB_ …, STBY): vor Ort muss man erst eine feste Zeit **nach**
-  Beginn sein (Standard 90 min). Danach richtet sich „Losfahren".
+| Art | Codes | Was passiert |
+|---|---|---|
+| **Reserve zuhause** | REP, RES, REII, RE12, RE13, RB_ … sowie gestrichene/ungenutzte Reserve und Standbys (RCU, RCX, RPU, RPX, SCU, SCX) | kein „Losfahren", keine Anreise, nicht „im Dienst" |
+| **Standby** | SB_ …, SBA | vor Ort erst eine feste Zeit **nach** Beginn (Standard 90 min) |
+| **Standby Airport** | SBAO, CD_AP | ab Beginn vor Ort, wie ein normaler Dienst |
+
+- Wer **näher wohnt**, als die Meldezeit erlaubt (Weg zur Basis ≤ 90 min),
+  wartet einen Standby zuhause ab — dann gilt er wie eine Reserve.
+- Wird man gerufen, steht ein Flug im Plan und wird ganz normal geplant.
+- Unbekannte Bereitschaftscodes werden **mit Anreise** geplant — lieber einmal
+  umsonst als den Standby verpassen. Eigene Reserve-Codes lassen sich in den
+  Optionen ergänzen.
 
 „Losfahren" und „Voraussichtlich zuhause" beziehen sich immer auf die nächste
 **Anreise**, also den nächsten Dienst, für den man wirklich hinfahren muss.
@@ -203,7 +210,7 @@ gegen die API geprüft.
 | Umlauf-Grenze | Ab welcher Standzeit an der Basis ein neuer Dienst beginnt |
 | Basis-Flughafen | Leer = aus dem Profil. Mehrere Codes möglich, z. B. `FRA, EDDF` |
 | Dienstcodes | Welche Kürzel *frei*, *Bereitschaft* oder *Schulung* bedeuten |
-| Reserve zuhause | Bereitschaftscodes ohne Anreise. Leer = alle, die mit R beginnen |
+| Reserve zuhause | Zusätzliche Bereitschaftscodes ohne Anreise (ergänzt die Symbolliste) |
 
 Nicht aufgeführte Dienstcodes gelten als **Dienst** — lieber einmal umsonst
 vorheizen als den Dienst verpassen.

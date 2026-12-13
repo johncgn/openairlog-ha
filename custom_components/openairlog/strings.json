@@ -48,7 +48,7 @@
           "codes_wbt": "Codes for web based training (from home)",
           "lufthansa_tabelle": "Use Lufthansa symbol list",
           "wetter_layover": "Show weather at layover stations",
-          "codes_reserve_zuhause": "Reserve at home – codes without travel (empty = all starting with R)"
+          "codes_reserve_zuhause": "Additional codes for reserve at home (no travel)"
         }
       },
       "lufthansa": {

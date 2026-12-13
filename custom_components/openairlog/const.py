@@ -49,18 +49,16 @@ STANDARD_DEBRIEFING_SIM_MIN = 60
 # sein. Zaehlt nicht zum Dienst, verschiebt aber die Losfahrzeit nach vorn -
 # und gilt auch fuer Bodendienste und Schulungen, wo es kein Briefing gibt.
 STANDARD_PUFFER_MIN = 15
-# Bereitschaft ist nicht gleich Bereitschaft:
-#   Reserve zuhause (REP, RES, RB_...) -> man faehrt NUR los, wenn man
-#     gerufen wird. Dann steht ein Flug im Plan und der zaehlt. Bis dahin
-#     kein Losfahren, keine Bahn, nicht "im Dienst".
-#   Standby (SB_..., STBY) -> man muss erst eine feste Zeit NACH Beginn am
-#     Flughafen sein; die Losfahrzeit richtet sich danach.
+# Bereitschaft ist nicht gleich Bereitschaft (Zuordnung je Code in
+# dienstcodes.py nach der Lufthansa-Symbolliste):
+#   zuhause             -> man faehrt NUR los, wenn man gerufen wird. Dann
+#                          steht ein Flug im Plan und der zaehlt.
+#   flughafen           -> Standby: erst eine feste Zeit NACH Beginn vor Ort
+#   flughafen_ab_beginn -> Standby Airport: ab Beginn vor Ort
 STANDARD_STANDBY_MELDE_MIN = 90
-# Ohne eigene Liste gilt: Bereitschaftscodes, die mit R beginnen, sind
-# Reserve zuhause (REP, RES, RB, RE12, RCU ...), alle anderen Standby.
-STANDARD_RESERVE_PRAEFIX = "R"
 BEREITSCHAFT_ZUHAUSE = "zuhause"
 BEREITSCHAFT_FLUGHAFEN = "flughafen"
+BEREITSCHAFT_AB_BEGINN = "flughafen_ab_beginn"
 # Kehrt man zwischendurch zur Basis zurueck, gehoert der naechste Flug nur dann
 # zum selben Dienst, wenn die Standzeit darunter liegt (Kurzstrecken-Umlauf).
 STANDARD_TURNAROUND_MIN = 180
