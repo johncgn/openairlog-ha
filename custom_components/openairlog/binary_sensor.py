@@ -28,9 +28,12 @@ class ImDienstSensor(OpenAirLogEntity, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self):
-        d = (self.coordinator.data or {}).get("aktuell")
+        daten = self.coordinator.data or {}
+        d = daten.get("aktuell")
         if not d:
-            return {}
+            # Reserve zuhause ist kein "im Dienst", soll aber sichtbar sein
+            r = daten.get("reserve")
+            return {"reserve": r.get("code"), "reserve_ende": r.get("ende")} if r else {}
         return {"dienstcode": d.get("code"),
                 "flugnummern": ", ".join(d.get("flugnummern") or []),
                 "von": d.get("von"), "nach": d.get("nach"), "ende": d.get("ende")}

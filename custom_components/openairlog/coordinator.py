@@ -30,6 +30,12 @@ from .const import (
     CONF_CODES_SIM,
     CONF_DEBRIEFING_SIM_MIN,
     CONF_PUFFER_MIN,
+    CONF_STANDBY_MELDE_MIN,
+    STANDARD_STANDBY_MELDE_MIN,
+    CONF_CODES_RESERVE,
+    STANDARD_RESERVE_PRAEFIX,
+    BEREITSCHAFT_FLUGHAFEN,
+    BEREITSCHAFT_ZUHAUSE,
     STANDARD_BRIEFING_SIM_MIN,
     STANDARD_CODES_SIM,
     STANDARD_DEBRIEFING_SIM_MIN,
@@ -98,6 +104,7 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         self.wetter = wetter
         self.optionen = optionen
         self.profil: dict = {}
+        self._offline_seit: datetime | None = None
         self._statistik: dict = {}
         self._durchlauf = 0
 
@@ -165,6 +172,21 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
                 return s[:5]
         return s[:5]
 
+    def _bereitschaft(self, eintrag: dict) -> str | None:
+        """Welche Art Bereitschaft? None, wenn es keine ist.
+
+        "zuhause"   = Reserve: man faehrt nur los, wenn man gerufen wird.
+        "flughafen" = Standby: man muss eine feste Zeit nach Beginn vor Ort sein.
+        """
+        if eintrag.get("kategorie") != KAT_STANDBY or eintrag.get("flugnummer"):
+            return None
+        code = str(eintrag.get("code") or "").upper()
+        if CONF_CODES_RESERVE in self.optionen:
+            zuhause = code in self._codes(CONF_CODES_RESERVE)
+        else:
+            zuhause = code.startswith(STANDARD_RESERVE_PRAEFIX)
+        return BEREITSCHAFT_ZUHAUSE if zuhause else BEREITSCHAFT_FLUGHAFEN
+
     @staticmethod
     def _schluessel(e: dict) -> tuple:
         """Erkennungsmerkmal, um Roster- und Logbuch-Dubletten zu bündeln."""
@@ -206,7 +228,18 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
                 return self.data
             raise UpdateFailed(str(err)) from err
         except OpenAirLogFehler as err:
+            # Netz weg (Stromausfall, Router-Neustart, Techniker im Keller):
+            # lieber den letzten bekannten Dienstplan weiter zeigen - als
+            # "offline seit ..." markiert - als alle Entitaeten auf
+            # "nicht verfuegbar" fallen zu lassen. Ohne alten Stand bleibt
+            # es beim Fehler.
+            if self._offline_seit is None:
+                self._offline_seit = datetime.now(timezone.utc)
+            if self.data:
+                _LOGGER.warning("OpenAirLog nicht erreichbar, zeige letzten Stand: %s", err)
+                return {**self.data, "offline_seit": self._offline_seit, "fehler": str(err)}
             raise UpdateFailed(str(err)) from err
+        self._offline_seit = None
 
         # --- Dubletten zusammenfuehren ---------------------------------
         gebuendelt: dict[tuple, dict] = {}
@@ -244,13 +277,11 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         umlaeufe = self._umlaeufe(dienste)
 
         jetzt = datetime.now(timezone.utc)
-        aktuell = next((u for u in umlaeufe
-                        if u["beginn"] <= jetzt <= u["ende"]), None)
-        naechster = next((u for u in umlaeufe if u["beginn"] > jetzt), None)
+        aktuell, naechster, anreise, reserve = self._auswahl(umlaeufe, jetzt)
 
         # Klarnamen der Flughaefen - nur fuer den laufenden und den naechsten
         # Umlauf, nicht fuer alle 60 Tage. Ergebnisse sind gespeichert.
-        for u in (aktuell, naechster):
+        for u in {id(x): x for x in (aktuell, naechster, anreise) if x}.values():
             await self._orte_anreichern(u)
 
         live = await self._lh_anreichern(aktuell, naechster, jetzt)
@@ -261,8 +292,13 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
             "umlaeufe": umlaeufe,
             "aktuell": aktuell,
             "naechster": naechster,
+            "anreise": anreise,
+            "reserve": reserve,
             "statistik": statistik,
             "profil": self.profil,
+            "stand": datetime.now(timezone.utc),
+            "offline_seit": None,
+            "fehler": None,
         }
 
     # -------------------------------------------------------- Lufthansa
@@ -458,6 +494,26 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
                 codes.add(iata_zu_icao[c])
         return codes
 
+    @staticmethod
+    def _auswahl(umlaeufe: list[dict], jetzt: datetime):
+        """Laufender, naechster Dienst, naechste Anreise, laufende Reserve.
+
+        * Reserve zuhause zaehlt NICHT als "im Dienst" - man ist ja daheim.
+          Sie bleibt als naechster Dienst sichtbar, loest aber nichts aus.
+        * "anreise" ist der naechste Dienst, fuer den man wirklich los muss
+          (vor_ort liegt in der Zukunft). Danach richten sich Losfahren,
+          Bahn und "voraussichtlich zuhause".
+        """
+        zuhause = lambda u: u.get("bereitschaft") == BEREITSCHAFT_ZUHAUSE
+        aktuell = next((u for u in umlaeufe if not zuhause(u)
+                        and u["beginn"] <= jetzt <= u["ende"]), None)
+        reserve = next((u for u in umlaeufe if zuhause(u)
+                        and u["beginn"] <= jetzt <= u["ende"]), None)
+        naechster = next((u for u in umlaeufe if u["beginn"] > jetzt), None)
+        anreise = next((u for u in umlaeufe
+                        if u.get("vor_ort") and u["vor_ort"] > jetzt), None)
+        return aktuell, naechster, anreise, reserve
+
     # ------------------------------------------------------- Umlaufbildung
     def _umlaeufe(self, dienste: list[dict]) -> list[dict]:
         """Fasst zusammenhaengende Dienste zu Umlaeufen zusammen.
@@ -479,6 +535,8 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         debriefing_sim = timedelta(
             minutes=int(o.get(CONF_DEBRIEFING_SIM_MIN, STANDARD_DEBRIEFING_SIM_MIN)))
         puffer = timedelta(minutes=int(o.get(CONF_PUFFER_MIN, STANDARD_PUFFER_MIN)))
+        standby_melde = timedelta(minutes=int(
+            o.get(CONF_STANDBY_MELDE_MIN, STANDARD_STANDBY_MELDE_MIN)))
         codes_sim = self._codes(CONF_CODES_SIM, STANDARD_CODES_SIM)
         turnaround = timedelta(minutes=int(o.get("turnaround_minuten", STANDARD_TURNAROUND_MIN)))
         basis = self._basis_codes(o.get("basis_flughafen")
@@ -537,13 +595,23 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
                 nachlauf = timedelta(0)
 
             beginn = erster["beginn"] - vorlauf
+            # Der Puffer zaehlt NICHT zum Dienst - er sagt nur, wann man
+            # vor Ort sein moechte, und verschiebt damit die Losfahrzeit.
+            # Bereitschaft weicht ab: Reserve zuhause braucht gar keine
+            # Anreise, Standby erst eine feste Zeit NACH Beginn.
+            bereitschaft = self._bereitschaft(erster)
+            if bereitschaft == BEREITSCHAFT_ZUHAUSE:
+                vor_ort, puffer_min = None, 0
+            elif bereitschaft == BEREITSCHAFT_FLUGHAFEN:
+                vor_ort, puffer_min = beginn + standby_melde, 0
+            else:
+                vor_ort, puffer_min = beginn - puffer, int(puffer.total_seconds() // 60)
             fertig.append({
                 "art": art,
                 "beginn": beginn,
-                # Der Puffer zaehlt NICHT zum Dienst - er sagt nur, wann man
-                # vor Ort sein moechte, und verschiebt damit die Losfahrzeit.
-                "vor_ort": beginn - puffer,
-                "puffer_minuten": int(puffer.total_seconds() // 60),
+                "bereitschaft": bereitschaft,
+                "vor_ort": vor_ort,
+                "puffer_minuten": puffer_min,
                 "briefing_minuten": int(vorlauf.total_seconds() // 60),
                 "ende": letzter["ende"] + nachlauf,
                 "abflug": erster["beginn"],

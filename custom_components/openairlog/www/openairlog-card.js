@@ -5,18 +5,29 @@
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 function d(v) { return v ? new Date(v) : null; }
+// Alle Zeiten in der Zeitzone von Home Assistant (hass.config.time_zone), nicht in der
+// des anzeigenden Geräts - sonst zeigt das Handy im Ausland Ortszeit statt Heimatzeit.
+let ZONE = "Europe/Berlin";
+function teileZ(x) {
+  const p = {};
+  for (const t of new Intl.DateTimeFormat("en-US", {
+    timeZone: ZONE, hourCycle: "h23", weekday: "short", year: "numeric", month: "numeric", day: "numeric",
+  }).formatToParts(x)) p[t.type] = t.value;
+  return { j: +p.year, m: +p.month, t: +p.day, wt: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
+}
 function hhmm(x) {
-  return x ? x.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "--:--";
+  return x ? x.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: ZONE }) : "--:--";
 }
 function tag(x) {
-  return x ? `${WT[x.getDay()]} ${String(x.getDate()).padStart(2, "0")}.${String(x.getMonth() + 1).padStart(2, "0")}.` : "";
+  if (!x) return "";
+  const z = teileZ(x);
+  return `${WT[z.wt]} ${String(z.t).padStart(2, "0")}.${String(z.m).padStart(2, "0")}.`;
 }
+function tagNr(x) { const z = teileZ(x); return Date.UTC(z.j, z.m - 1, z.t) / 86400000; }
 function kalendertage(ziel) {
   // Kalendertage zaehlen, nicht 24-Stunden-Bloecke: Sonst ergaeben 59,5 h
   // "in 3 Tagen" und 57,5 h "in 2 Tagen", obwohl beides derselbe Tag ist.
-  const a = new Date(); a.setHours(0, 0, 0, 0);
-  const b = new Date(ziel); b.setHours(0, 0, 0, 0);
-  return Math.round((b - a) / 86400000);
+  return Math.round(tagNr(new Date(ziel)) - tagNr(new Date()));
 }
 
 function restzeit(ziel) {
@@ -115,6 +126,7 @@ class OpenAirLogCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    if (hass && hass.config && hass.config.time_zone) ZONE = hass.config.time_zone;
     this._render();
   }
 
@@ -139,12 +151,27 @@ class OpenAirLogCard extends HTMLElement {
     // Waehrend des Dienstes gehoeren Beine und Zeiten zum laufenden Umlauf
     // (Dienstende-Sensor), nicht zum naechsten.
     const haupt = (imDienst && ende) ? ende : naechster;
-    if (!haupt) {
-      this.shadowRoot.innerHTML = `<ha-card><div class="leer">OpenAirLog: keine Daten</div>${this._css()}</ha-card>`;
+    // Keine Daten: klare Meldung statt "Invalid Date" / NaN
+    const meldung = (icon, titel, text) => {
+      this.shadowRoot.innerHTML = `<ha-card><div class="kopf"><ha-icon icon="${icon}"></ha-icon>
+        <span class="titel">${titel}</span></div><div class="leer">${text}</div></ha-card>${this._css()}`;
+    };
+    if (!haupt || haupt.state === "unavailable") {
+      meldung("mdi:cloud-off-outline", "OpenAirLog nicht erreichbar",
+        "Der Dienstplan konnte gerade nicht geladen werden – meist ist kurz das Internet weg. "
+        + "Home Assistant versucht es automatisch erneut.");
+      return;
+    }
+    if (haupt.state === "unknown" || !haupt.state) {
+      meldung("mdi:calendar-blank-outline", "Kein Dienst geplant",
+        "Im Dienstplan steht im Vorschauzeitraum nichts – frei. 🌴");
       return;
     }
 
     const a = haupt.attributes || {};
+    const offline = a.offline_seit ? d(a.offline_seit) : null;
+    const offlineZeile = offline ? `<div class="offline"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>
+      Offline seit ${hhmm(offline)} – angezeigt wird der letzte Stand${a.stand ? " von " + hhmm(d(a.stand)) : ""}.</div>` : "";
     const los = s[this._finde(
       "losfahren", "naechster_schritt", "zuruck_zuhause", "zurueck_zuhause")];
     const heim = s[this._finde("voraussichtlich_zuhause", "zuhause")];
@@ -207,7 +234,7 @@ class OpenAirLogCard extends HTMLElement {
     if (legs.length) {
       strecke = legs.map((l) => {
         const ab = d(l.ab), an = d(l.an);
-        const nacht = ab && an && ab.getDate() !== an.getDate();
+        const nacht = ab && an && tagNr(ab) !== tagNr(an);
         return `
           <div class="leg">
             <div class="lz">${hhmm(ab)}</div>
@@ -242,6 +269,7 @@ class OpenAirLogCard extends HTMLElement {
           <span class="badge ${stufe}">${badge}</span>
         </div>
 
+        ${offlineZeile}
         ${ziel}
         <div class="zeit">
           <span class="gross">${tag(beginn)} ${hhmm(beginn)}</span>
@@ -323,6 +351,10 @@ class OpenAirLogCard extends HTMLElement {
                     border-top:1px dashed var(--divider-color); z-index:0; }
       .lf { position:relative; z-index:1; background: var(--ha-card-background, var(--card-background-color));
             padding:0 6px; }
+      .leer { font-size:13px; color: var(--secondary-text-color); line-height:1.45; }
+      .offline { display:flex; align-items:center; gap:6px; font-size:12px; margin:-4px 0 10px;
+                 color: var(--warning-color, #ffc107); }
+      .offline ha-icon { --mdc-icon-size:16px; }
       .wetter { margin-top:12px; border-top:1px solid var(--divider-color); padding-top:10px; }
       .wkopf { display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; margin:2px 0 6px; }
       .wkopf ha-icon { --mdc-icon-size:16px; color: var(--secondary-text-color); }

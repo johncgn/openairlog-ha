@@ -152,6 +152,23 @@ zurück an der Basis  Sa 11:02
 
 Die Bereitschaft ging in den Flug über — beides gehört zu einem Umlauf.
 
+### Bereitschaft: zuhause oder am Flughafen
+
+Nicht jede Bereitschaft heißt losfahren:
+
+- **Reserve zuhause** (REP, RES, RB_ … — standardmäßig alle Bereitschaftscodes
+  mit **R**): kein „Losfahren", keine Anreise, nicht „im Dienst". Der Dienst
+  bleibt als nächster Dienst sichtbar (`bereitschaft: zuhause`). Wird man
+  gerufen, steht ein Flug im Plan — der wird ganz normal geplant.
+- **Standby** (SB_ …, STBY): vor Ort muss man erst eine feste Zeit **nach**
+  Beginn sein (Standard 90 min). Danach richtet sich „Losfahren".
+
+„Losfahren" und „Voraussichtlich zuhause" beziehen sich immer auf die nächste
+**Anreise**, also den nächsten Dienst, für den man wirklich hinfahren muss.
+Der Sensor „Losfahren" trägt sie zusätzlich als Attribute
+(`anreise_vor_ort`, `anreise_beginn`, `anreise_code`, `anreise_bereitschaft`)
+— praktisch z. B. für eine Bahnabfrage.
+
 ## Installation über HACS
 
 1. HACS öffnen → oben rechts **⋮** → **Benutzerdefinierte Repositories**
@@ -176,9 +193,12 @@ gegen die API geprüft.
 |---|---|
 | Briefing / Debriefing | Zählt zum Dienst, nur vor und nach echten Flügen |
 | Weg zur Basis / nach Hause | Ergibt „Losfahren" und „Zurück zuhause" |
+| Persönlicher Puffer | So lange vor Briefing bzw. Dienstbeginn möchte man vor Ort sein |
+| Standby-Meldezeit | So lange nach Beginn eines Standbys muss man am Flughafen sein (Standard 90 min) |
 | Umlauf-Grenze | Ab welcher Standzeit an der Basis ein neuer Dienst beginnt |
 | Basis-Flughafen | Leer = aus dem Profil. Mehrere Codes möglich, z. B. `FRA, EDDF` |
 | Dienstcodes | Welche Kürzel *frei*, *Bereitschaft* oder *Schulung* bedeuten |
+| Reserve zuhause | Bereitschaftscodes ohne Anreise. Leer = alle, die mit R beginnen |
 
 Nicht aufgeführte Dienstcodes gelten als **Dienst** — lieber einmal umsonst
 vorheizen als den Dienst verpassen.

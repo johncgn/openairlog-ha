@@ -19,9 +19,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry,
         DienstZeitSensor(k, "naechster_dienst", "Nächster Dienst", "beginn", 0),
         DienstZeitSensor(k, "naechster_dienst_ende", "Dienstende", "ende", 0,
                          object_id="dienstende"),
+        # Heimkehr nur fuer Dienste, fuer die man auch losfaehrt - eine
+        # Reserve zuhause hat kein "zurueck".
         DienstZeitSensor(k, "zuhause", "Voraussichtlich zuhause",
                          "ende", int(entry.options.get(CONF_HEIMWEG_MIN, 0)),
-                         object_id="voraussichtlich_zuhause"),
+                         object_id="voraussichtlich_zuhause", quelle="anreise"),
         NaechsterSchrittSensor(k,
                                int(entry.options.get(CONF_ANFAHRT_MIN, 0)),
                                int(entry.options.get(CONF_HEIMWEG_MIN, 0))),
@@ -41,10 +43,11 @@ class DienstZeitSensor(OpenAirLogEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.TIMESTAMP
 
     def __init__(self, koordinator, schluessel, name, feld, versatz_min,
-                 object_id=None) -> None:
+                 object_id=None, quelle="naechster") -> None:
         super().__init__(koordinator, schluessel, object_id=object_id)
         self._attr_name = name
         self._feld = feld
+        self._quelle = quelle
         self._versatz = timedelta(minutes=versatz_min)
         self._attr_icon = "mdi:airplane-clock"
 
@@ -54,23 +57,25 @@ class DienstZeitSensor(OpenAirLogEntity, SensorEntity):
         # Laeuft gerade ein Dienst, beziehen sich Dienstende/Heimkehr darauf.
         if self._feld == "ende" and daten.get("aktuell"):
             return daten["aktuell"]
-        return daten.get("aktuell") if self._feld == "ende" else daten.get("naechster")
+        return daten.get(self._quelle)
 
     @property
     def native_value(self):
-        d = self._dienst or (self.coordinator.data or {}).get("naechster")
+        d = self._dienst
         if not d or not d.get(self._feld):
             return None
         return d[self._feld] + self._versatz
 
     @property
     def extra_state_attributes(self):
-        u = self._dienst or (self.coordinator.data or {}).get("naechster")
+        u = self._dienst
         if not u:
             return {}
         return {
             "dienstcode": u.get("code"),
             "kategorie": u.get("kategorie"),
+            # "zuhause" = Reserve ohne Anreise, "flughafen" = Standby
+            "bereitschaft": u.get("bereitschaft"),
             "von": u.get("von"),
             "nach": u.get("nach"),
             "stationen": " – ".join(x for x in (u.get("stationen") or []) if x),
@@ -92,6 +97,9 @@ class DienstZeitSensor(OpenAirLogEntity, SensorEntity):
             "ziel_iata": u.get("ziel_iata"),
             "ziel_zeitzone": u.get("ziel_zeitzone"),
             "ziel_land_iso": u.get("ziel_land_iso"),
+            # Verbindung zu OpenAirLog: Datenstand und ggf. seit wann offline
+            "stand": (self.coordinator.data or {}).get("stand"),
+            "offline_seit": (self.coordinator.data or {}).get("offline_seit"),
             "layover": [{k: v for k, v in lo.items() if k not in ("breite", "laenge")}
                         for lo in (u.get("layover") or [])],
             "legs": [
@@ -122,7 +130,10 @@ class NaechsterSchrittSensor(OpenAirLogEntity, SensorEntity):
 
     @property
     def _unterwegs(self) -> bool:
-        return bool((self.coordinator.data or {}).get("aktuell"))
+        # Bei Standby beginnt der Dienst, bevor man vor Ort sein muss. Solange
+        # die Anreise noch bevorsteht, ist man nicht "unterwegs zurueck".
+        daten = self.coordinator.data or {}
+        return bool(daten.get("aktuell")) and daten.get("aktuell") is not daten.get("anreise")
 
     @property
     def name(self) -> str:
@@ -135,9 +146,9 @@ class NaechsterSchrittSensor(OpenAirLogEntity, SensorEntity):
     @property
     def native_value(self):
         daten = self.coordinator.data or {}
-        if (u := daten.get("aktuell")):
-            return u["ende"] + self._heimweg
-        if (u := daten.get("naechster")):
+        if self._unterwegs:
+            return daten["aktuell"]["ende"] + self._heimweg
+        if (u := daten.get("anreise")):
             # Nicht der Dienstbeginn zaehlt, sondern wann man vor Ort sein
             # moechte - also inklusive persoenlichem Puffer.
             return (u.get("vor_ort") or u["beginn"]) - self._anfahrt
@@ -147,9 +158,18 @@ class NaechsterSchrittSensor(OpenAirLogEntity, SensorEntity):
     def extra_state_attributes(self):
         # "beschriftung" ist fuer die Kachel gedacht: Der Kartenname bleibt fest,
         # die wechselnde Bedeutung steht darunter im Text.
+        # Die naechste Anreise steht IMMER dabei - auch waehrend eines Dienstes.
+        # Danach richtet sich die Bahnabfrage; Reserve zuhause taucht hier
+        # nie auf, Standby mit seiner spaeteren Vor-Ort-Zeit.
+        a = (self.coordinator.data or {}).get("anreise") or {}
         return {
             "richtung": "heimweg" if self._unterwegs else "anfahrt",
             "beschriftung": "Zurück zuhause" if self._unterwegs else "Losfahren",
+            "anreise_code": a.get("code") or ", ".join(a.get("flugnummern") or []) or None,
+            "anreise_bereitschaft": a.get("bereitschaft"),
+            "anreise_beginn": a.get("beginn"),
+            "anreise_vor_ort": a.get("vor_ort"),
+            "anreise_ziel": a.get("ziel_ort"),
         }
 
 

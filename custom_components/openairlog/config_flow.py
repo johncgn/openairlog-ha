@@ -28,6 +28,9 @@ from .const import (
     CONF_CODES_SIM,
     CONF_DEBRIEFING_SIM_MIN,
     CONF_PUFFER_MIN,
+    CONF_STANDBY_MELDE_MIN,
+    STANDARD_STANDBY_MELDE_MIN,
+    CONF_CODES_RESERVE,
     STANDARD_BRIEFING_SIM_MIN,
     STANDARD_CODES_SIM,
     STANDARD_DEBRIEFING_SIM_MIN,
@@ -116,6 +119,7 @@ class OpenAirLogOptionsFlow(OptionsFlow):
             (CONF_BRIEFING_SIM_MIN, STANDARD_BRIEFING_SIM_MIN, 300),
             (CONF_DEBRIEFING_SIM_MIN, STANDARD_DEBRIEFING_SIM_MIN, 300),
             (CONF_PUFFER_MIN, STANDARD_PUFFER_MIN, 180),
+            (CONF_STANDBY_MELDE_MIN, STANDARD_STANDBY_MELDE_MIN, 600),
             (CONF_ANFAHRT_MIN, 0, 600),
             (CONF_HEIMWEG_MIN, 0, 600),
             (CONF_TURNAROUND_MIN, STANDARD_TURNAROUND_MIN, 1440),
@@ -134,11 +138,16 @@ class OpenAirLogOptionsFlow(OptionsFlow):
             for feld in ("codes_frei", "codes_standby", "codes_schulung",
                          CONF_CODES_SIM, CONF_CODES_WBT):
                 daten[feld] = _liste(daten.get(feld))
+            # Leer lassen = Standardregel (Bereitschaftscodes mit R = zuhause)
+            if not _liste(daten.get(CONF_CODES_RESERVE)):
+                daten.pop(CONF_CODES_RESERVE, None)
+            else:
+                daten[CONF_CODES_RESERVE] = _liste(daten.get(CONF_CODES_RESERVE))
             daten[CONF_LH_TABELLE] = bool(daten.get(CONF_LH_TABELLE, STANDARD_LH_TABELLE))
             daten[CONF_WETTER] = bool(daten.get(CONF_WETTER, STANDARD_WETTER))
             for feld in (CONF_BRIEFING_MIN, CONF_DEBRIEFING_MIN,
                          CONF_BRIEFING_SIM_MIN, CONF_DEBRIEFING_SIM_MIN,
-                         CONF_PUFFER_MIN, CONF_ANFAHRT_MIN,
+                         CONF_PUFFER_MIN, CONF_STANDBY_MELDE_MIN, CONF_ANFAHRT_MIN,
                          CONF_HEIMWEG_MIN, CONF_TURNAROUND_MIN, CONF_TAGE_VORAUS,
                          CONF_TAGE_RUECK):
                 if feld in daten:
@@ -160,6 +169,8 @@ class OpenAirLogOptionsFlow(OptionsFlow):
                 _liste(o.get("codes_frei")) or _liste(_codes(KAT_FREI)))): str,
             vol.Optional("codes_standby", default=", ".join(
                 _liste(o.get("codes_standby")) or _liste(_codes(KAT_STANDBY)))): str,
+            vol.Optional(CONF_CODES_RESERVE, default=", ".join(
+                _liste(o.get(CONF_CODES_RESERVE)))): str,
             vol.Optional("codes_schulung", default=", ".join(
                 _liste(o.get("codes_schulung")) or _liste(_codes(KAT_SCHULUNG)))): str,
             vol.Optional(CONF_CODES_SIM, default=", ".join(

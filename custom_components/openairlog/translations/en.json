@@ -31,7 +31,8 @@
           "basis_flughafen": "Base airport (empty = from profile; ICAO or IATA, several separated by commas)",
           "briefing_sim_minuten": "Simulator: briefing before",
           "debriefing_sim_minuten": "Simulator: debriefing after",
-          "puffer_minuten": "Personal buffer (how early do you want to be there?)"
+          "puffer_minuten": "Personal buffer (how early do you want to be there?)",
+          "standby_meldezeit_minuten": "Standby: be at the airport this long after start"
         }
       },
       "codes": {
@@ -46,7 +47,8 @@
           "codes_simulator": "Codes for simulator (comma separated)",
           "codes_wbt": "Codes for web based training (from home)",
           "lufthansa_tabelle": "Use Lufthansa symbol list",
-          "wetter_layover": "Show weather at layover stations"
+          "wetter_layover": "Show weather at layover stations",
+          "codes_reserve_zuhause": "Reserve at home – codes without travel (empty = all starting with R)"
         }
       },
       "lufthansa": {
