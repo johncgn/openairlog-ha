@@ -169,12 +169,17 @@ Der Sensor „Losfahren" trägt sie zusätzlich als Attribute
 (`anreise_vor_ort`, `anreise_beginn`, `anreise_code`, `anreise_bereitschaft`)
 — praktisch z. B. für eine Bahnabfrage.
 
-## Installation über HACS
+## Installation über den Marketplace
 
-1. HACS öffnen → oben rechts **⋮** → **Benutzerdefinierte Repositories**
-2. URL dieses Repos eintragen, Kategorie **Integration**, hinzufügen
-3. **OpenAirLog** suchen und herunterladen
-4. Home Assistant **neu starten**
+[![In Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=johncgn&repository=openairlog-ha&category=integration)
+
+Mit einem Klick auf den Knopf öffnet sich OpenAirLog direkt im Marketplace
+deines Home Assistant (ab 2026.11, früher HACS). Dort **herunterladen** und
+Home Assistant **neu starten**.
+
+Ohne Knopf: Marketplace öffnen → oben rechts **⋮** → **Benutzerdefinierte
+Repositories** → `https://github.com/johncgn/openairlog-ha`, Kategorie
+**Integration**, hinzufügen → **OpenAirLog** herunterladen → neu starten.
 
 ## Einrichtung
 
