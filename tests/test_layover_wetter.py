@@ -107,3 +107,13 @@ def test_koordinaten_aus_flughafentabelle():
     flughaefen.laden()
     yvr = flughaefen.nachschlagen("YVR")
     assert round(yvr["breite"], 1) == 49.2 and round(yvr["laenge"], 1) == -123.2
+
+
+def test_unbekannte_zeitzone_faellt_auf_utc_zurueck(coordinator):
+    # Zone nicht auflösbar -> UTC statt Absturz; Tage dann nach UTC gezählt
+    wetter = WetterAttrappe(date(2026, 11, 8))
+    k = coordinator(profil=BASIS, wetter=wetter)
+    lo = {"breite": 49.2, "laenge": -123.2, "zeitzone": "Mars/Olympus",
+          "ankunft": "2026-11-10T19:45:00+00:00", "abflug": "2026-11-13T05:25:00+00:00"}
+    asyncio.run(k._wetter_anreichern([lo]))
+    assert [t["datum"] for t in lo["wetter"]] == ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]

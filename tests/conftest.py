@@ -11,6 +11,7 @@ import sys
 import types
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
@@ -36,8 +37,15 @@ def _attrappen() -> None:
     uc = sys.modules["homeassistant.helpers.update_coordinator"]
     uc.DataUpdateCoordinator = DataUpdateCoordinator
     uc.UpdateFailed = Exception
+    async def async_get_time_zone(name):
+        # wie HA: None bei unbekannter Zone
+        try:
+            return ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            return None
+
     sys.modules["homeassistant.util"].dt = types.SimpleNamespace(
-        now=lambda: datetime.now(timezone.utc))
+        now=lambda: datetime.now(timezone.utc), async_get_time_zone=async_get_time_zone)
     sys.modules["homeassistant.helpers.aiohttp_client"].async_get_clientsession = lambda h: None
 
     if "aiohttp" not in sys.modules:

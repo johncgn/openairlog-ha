@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -401,10 +400,12 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         for lo in layover[:MAX_LAYOVER_WETTER]:
             if lo.get("breite") is None or lo.get("laenge") is None:
                 continue
-            try:
-                zone = ZoneInfo(lo["zeitzone"]) if lo.get("zeitzone") else timezone.utc
-            except Exception:  # noqa: BLE001 - unbekannte Zone -> UTC
-                zone = timezone.utc
+            # async_get_time_zone liest die Zonendatei im Executor (kein
+            # blockierendes I/O im Event-Loop) und liefert None bei unbekannter Zone.
+            zone = None
+            if lo.get("zeitzone"):
+                zone = await dt_util.async_get_time_zone(lo["zeitzone"])
+            zone = zone or timezone.utc
             von = datetime.fromisoformat(lo["ankunft"]).astimezone(zone).date()
             bis = datetime.fromisoformat(lo["abflug"]).astimezone(zone).date()
             tage = await self.wetter.tage(lo["breite"], lo["laenge"])
