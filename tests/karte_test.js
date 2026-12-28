@@ -81,6 +81,42 @@ const faelle = {
 };
 
 let fehler = 0;
+
+// --- Fremde Werte duerfen nie als Markup in der Karte landen ---------------
+// Jedes Textfeld der Sensoren bekommt Schadcode; danach darf die Karte genau
+// dieselben Tags enthalten wie mit harmlosem Text an denselben Stellen.
+const LEER = new Set(["wetter_ab", "datum", "ab", "an", "briefing", "vor_ort", "abflug", "ankunft", "stand", "offline_seit"]);
+const verseucht = (v, gift, feld) => Array.isArray(v) ? v.map((x) => verseucht(x, gift, feld))
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, verseucht(x, gift, k)]))
+  : typeof v === "string" && !LEER.has(feld) ? gift : v;
+const zeichne = (attribute, extra = {}) => {
+  const k = new Karte();
+  k.setConfig({});
+  k.hass = { config: { time_zone: "Europe/Berlin" }, language: "de", states: {
+    [P + "nachster_dienst"]: { state: iso(20), attributes: { ...attribute, ...extra } },
+    [P + "losfahren"]: { state: iso(18), attributes: { richtung: "anfahrt" } },
+    [P + "voraussichtlich_zuhause"]: zustand(iso(52)) } };
+  return k.shadowRoot.innerHTML;
+};
+const voll = {
+  ...dienst(20).attributes, dienstcode: "X", ziel_iata: "JFK", ziel_land: "USA", stationen: "FRA - JFK",
+  layover: [
+    { ort: "New York", iata: "JFK", stunden: 30, wetter: [{ datum: "2027-01-06", symbol: "weather-sunny", text: "klar", max: "5", min: "1", regen_mm: 2 }] },
+    { ort: "Boston", iata: "BOS", stunden: 20, wetter_ab: "2027-01-06" }],
+};
+const tags = (h) => (h.replace(/<style[\s\S]*?<\/style>/g, "").match(/<\/?[a-z][^\s>]*/gi) || []).join(" ");
+for (const [name, extra] of [["mit Abschnitten", {}], ["ohne Abschnitte", { legs: [] }], ["Reserve", { bereitschaft: "zuhause" }]]) {
+  for (const gift of ['<img src=x onerror=alert(1)>', '"><script>alert(1)</script>', "' onmouseover='alert(1)", '" onmouseover="alert(1)', "`${alert(1)}`"]) {
+    const h = zeichne(verseucht(voll, gift), extra);
+    const roh = h.includes(gift);
+    if (roh || tags(h) !== tags(zeichne(verseucht(voll, "harmlos"), extra))) {
+      fehler++;
+      console.log(`FEHLER Schadcode ${name}: ${gift} landet unmaskiert in der Karte`);
+    } else console.log(`ok    Schadcode ${name}: ${gift}`);
+  }
+}
+if (!zeichne(voll, { ziel_ort: "A & B" }).includes("A &amp; B")) { fehler++; console.log("FEHLER & nicht maskiert"); }
+
 for (const [name, states] of Object.entries(faelle)) {
   for (const zone of ["Europe/Berlin", "America/New_York"]) {
     try {

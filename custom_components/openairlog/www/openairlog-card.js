@@ -4,6 +4,25 @@
 
 const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
+// --- Sicheres HTML ---------------------------------------------------------
+// Alle Werte in html`...` werden maskiert. Orte, Codes und Flugnummern kommen
+// aus dem Dienstplan und von adsbdb.com - enthaltenes Markup darf im Dashboard
+// nie ausgefuehrt werden. Unmaskiert bleibt nur, was selbst aus html`...` stammt.
+class Html {
+  constructor(text) { this.text = text; }
+  toString() { return this.text; }
+}
+const ZEICHEN = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+function maskiert(v) {
+  if (v instanceof Html) return v.text;
+  if (Array.isArray(v)) return v.map(maskiert).join("");
+  if (v === null || v === undefined || v === false) return "";
+  return String(v).replace(/[&<>"'`]/g, (z) => ZEICHEN[z]);
+}
+function html(teile, ...werte) {
+  return new Html(teile.reduce((s, teil, i) => s + maskiert(werte[i - 1]) + teil));
+}
+
 // "unknown"/"unavailable" oder Muell -> kein Datum (sonst stuerzt Intl ab)
 function d(v) { if (!v) return null; const x = new Date(v); return isNaN(x) ? null : x; }
 // Alle Zeiten in der Zeitzone von Home Assistant (hass.config.time_zone), nicht in der
@@ -90,23 +109,23 @@ function wetterBlock(layover) {
     : /rain|pouring/.test(sym) ? "#60a5fa" : "var(--secondary-text-color)";
   const naechte = (l) => { const h = Number(l.stunden || 0); return h >= 20 ? `${Math.round(h / 24)} ${Math.round(h / 24) === 1 ? "Tag" : "Tage"}` : `${Math.round(h)} h`; };
   return liste.map((l) => {
-    const kopf = `<div class="wkopf"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon>
+    const kopf = html`<div class="wkopf"><ha-icon icon="mdi:weather-partly-cloudy"></ha-icon>
       <span>${l.ort || l.iata}</span><span class="wdauer">${l.iata || ""} · ${naechte(l)}</span></div>`;
     if (!l.wetter || !l.wetter.length) {
       const ab = l.wetter_ab ? new Date(l.wetter_ab + "T12:00:00") : null;
-      return kopf + `<div class="whinweis">Vorhersage ab ${ab ? ab.getDate() + "." + (ab.getMonth() + 1) + "." : "bald"}</div>`;
+      return html`${kopf}<div class="whinweis">Vorhersage ab ${ab ? ab.getDate() + "." + (ab.getMonth() + 1) + "." : "bald"}</div>`;
     }
     const tage = l.wetter.map((t) => {
       const d = new Date(t.datum + "T12:00:00");
       const regen = t.regen_mm != null && t.regen_mm >= 0.5 ? `${String(t.regen_mm).replace(".", ",")} mm` : "";
-      return `<div class="wtag" title="${t.text || ""}">
+      return html`<div class="wtag" title="${t.text || ""}">
         <div class="wwt">${wt[d.getDay()]} ${d.getDate()}.</div>
         <ha-icon icon="mdi:${t.symbol || "weather-cloudy"}" style="color:${farbe(t.symbol || "")}"></ha-icon>
         <div class="wtemp">${t.max != null ? t.max + "°" : "–"}<span>${t.min != null ? t.min + "°" : ""}</span></div>
         <div class="wregen">${regen}</div></div>`;
-    }).join("");
-    return kopf + `<div class="wtage">${tage}</div>`;
-  }).join("");
+    });
+    return html`${kopf}<div class="wtage">${tage}</div>`;
+  });
 }
 
 class OpenAirLogCard extends HTMLElement {
@@ -154,8 +173,8 @@ class OpenAirLogCard extends HTMLElement {
     const haupt = (imDienst && ende) ? ende : naechster;
     // Keine Daten: klare Meldung statt "Invalid Date" / NaN
     const meldung = (icon, titel, text) => {
-      this.shadowRoot.innerHTML = `<ha-card><div class="kopf"><ha-icon icon="${icon}"></ha-icon>
-        <span class="titel">${titel}</span></div><div class="leer">${text}</div></ha-card>${this._css()}`;
+      this.shadowRoot.innerHTML = html`<ha-card><div class="kopf"><ha-icon icon="${icon}"></ha-icon>
+        <span class="titel">${titel}</span></div><div class="leer">${text}</div></ha-card>${this._css()}`.text;
     };
     if (!haupt || haupt.state === "unavailable") {
       meldung("mdi:cloud-off-outline", "OpenAirLog nicht erreichbar",
@@ -171,7 +190,7 @@ class OpenAirLogCard extends HTMLElement {
 
     const a = haupt.attributes || {};
     const offline = a.offline_seit ? d(a.offline_seit) : null;
-    const offlineZeile = offline ? `<div class="offline"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>
+    const offlineZeile = offline ? html`<div class="offline"><ha-icon icon="mdi:cloud-off-outline"></ha-icon>
       Offline seit ${hhmm(offline)} – angezeigt wird der letzte Stand${a.stand ? " von " + hhmm(d(a.stand)) : ""}.</div>` : "";
     const los = s[this._finde(
       "losfahren", "naechster_schritt", "zuruck_zuhause", "zurueck_zuhause")];
@@ -187,13 +206,13 @@ class OpenAirLogCard extends HTMLElement {
     const heimZone = this._hass.config && this._hass.config.time_zone;
     const oz = ortszeit(a.ziel_zeitzone, heimZone);
     const land = landName(a.ziel_land_iso, a.ziel_land);
-    const ziel = a.ziel_ort ? `
+    const ziel = a.ziel_ort ? html`
         <div class="ziel">
           <div class="zl">
             <div class="stadt">${a.ziel_ort}</div>
             <div class="zinfo">${[a.ziel_iata, land].filter(Boolean).join(" · ")}</div>
           </div>
-          ${oz ? `<div class="zr"><div class="uhr">${oz.zeit}</div>
+          ${oz ? html`<div class="zr"><div class="uhr">${oz.zeit}</div>
                   <div class="zinfo">Ortszeit · ${oz.versatz}</div></div>` : ""}
         </div>` : "";
 
@@ -207,12 +226,12 @@ class OpenAirLogCard extends HTMLElement {
     const briefing = d(a.briefing) || beginn;
     const abflug = d(a.abflug);
     const marken = [];
-    if (puffer > 0 && vorOrt) marken.push(`Vor Ort <b>${hhmm(vorOrt)}</b>`);
+    if (puffer > 0 && vorOrt) marken.push(html`Vor Ort <b>${hhmm(vorOrt)}</b>`);
     if (art === "boden") {
-      marken.push(`Beginn <b>${hhmm(briefing)}</b>`);
+      marken.push(html`Beginn <b>${hhmm(briefing)}</b>`);
     } else {
-      marken.push(`Briefing <b>${hhmm(briefing)}</b>`);
-      if (art === "flug" && abflug) marken.push(`Abflug <b>${hhmm(abflug)}</b>`);
+      marken.push(html`Briefing <b>${hhmm(briefing)}</b>`);
+      if (art === "flug" && abflug) marken.push(html`Abflug <b>${hhmm(abflug)}</b>`);
     }
 
     // Der Losfahren-Sensor wechselt seine Bedeutung: vor dem Dienst enthaelt er
@@ -236,35 +255,36 @@ class OpenAirLogCard extends HTMLElement {
       strecke = legs.map((l) => {
         const ab = d(l.ab), an = d(l.an);
         const nacht = ab && an && tagNr(ab) !== tagNr(an);
-        return `
+        return html`
           <div class="leg">
             <div class="lz">${hhmm(ab)}</div>
             <div class="lp ort">${l.von || "?"}</div>
             <div class="ll"><span class="lf">${l.flug || ""}</span></div>
             <div class="lp ort">${l.nach || "?"}</div>
-            <div class="lz">${hhmm(an)}${nacht ? "<sup>+1</sup>" : ""}</div>
+            <div class="lz">${hhmm(an)}${nacht ? html`<sup>+1</sup>` : ""}</div>
           </div>`;
-      }).join("");
+      });
     }
 
     const fuss = [];
     if (losD && los.state !== haupt.state) {
       const kl = stufe === "rot" ? "rot" : (stufe === "gelb" ? "gelb" : "");
-      fuss.push(`<div class="fz"><ha-icon icon="mdi:train-car"></ha-icon>` +
-        `<span>Losfahren <b class="${kl}">${restzeit(losD)}</b> um ${hhmm(losD)}</span></div>`);
+      fuss.push(html`<div class="fz"><ha-icon icon="mdi:train-car"></ha-icon>
+        <span>Losfahren <b class="${kl}">${restzeit(losD)}</b> um ${hhmm(losD)}</span></div>`);
     }
     if (a.bereitschaft === "zuhause" && !imDienst) {
-      fuss.push(`<div class="fz"><ha-icon icon="mdi:home-account"></ha-icon>` +
-        `<span>${a.dienstcode || "Reserve"}: <b>Bereitschaft zuhause</b> – kein Losfahren</span></div>`);
+      fuss.push(html`<div class="fz"><ha-icon icon="mdi:home-account"></ha-icon>
+        <span>${a.dienstcode || "Reserve"}: <b>Bereitschaft zuhause</b> – kein Losfahren</span></div>`);
     }
     if (heim && d(heim.state)) {
       const h = d(heim.state);
-      fuss.push(`<div class="fz"><ha-icon icon="mdi:home-clock-outline"></ha-icon>` +
-        `<span>Du bist <b>${tag(h)} um ${hhmm(h)}</b> zurück</span></div>`);
+      fuss.push(html`<div class="fz"><ha-icon icon="mdi:home-clock-outline"></ha-icon>
+        <span>Du bist <b>${tag(h)} um ${hhmm(h)}</b> zurück</span></div>`);
     }
 
+    const wetter = wetterBlock(a.layover);
     const lage = imDienst ? "dienst" : (stufe === "rot" || stufe === "gelb" ? "bald" : "");
-    this.shadowRoot.innerHTML = `
+    this.shadowRoot.innerHTML = html`
       <ha-card class="${lage}">
         <div class="kopf">
           <ha-icon icon="${imDienst ? "mdi:airplane-takeoff"
@@ -282,26 +302,26 @@ class OpenAirLogCard extends HTMLElement {
         </div>
 
         <div class="marken">
-          ${marken.join(" · ")}
-          ${puffer > 0 ? `<span class="puffer">inkl. ${puffer} min Puffer</span>` : ""}
+          ${marken.map((m, i) => (i ? html` · ${m}` : m))}
+          ${puffer > 0 ? html`<span class="puffer">inkl. ${puffer} min Puffer</span>` : ""}
         </div>
 
         <div class="unter">
-          ${a.dienstcode ? `<span class="chip k-${a.kategorie || "dienst"}">${a.dienstcode}</span>` : ""}
-          ${a.flugnummern ? `<span class="chip akzent">${a.flugnummern}</span>` : ""}
-          ${legs.length > 1 ? `<span class="chip">${legs.length} Abschnitte</span>` : ""}
-          ${!legs.length && a.stationen ? `<span class="chip">${a.stationen}</span>` : ""}
+          ${a.dienstcode ? html`<span class="chip k-${a.kategorie || "dienst"}">${a.dienstcode}</span>` : ""}
+          ${a.flugnummern ? html`<span class="chip akzent">${a.flugnummern}</span>` : ""}
+          ${legs.length > 1 ? html`<span class="chip">${legs.length} Abschnitte</span>` : ""}
+          ${!legs.length && a.stationen ? html`<span class="chip">${a.stationen}</span>` : ""}
         </div>
 
-        ${strecke ? `<div class="strecke">${strecke}</div>` : ""}
-        ${wetterBlock(a.layover) ? `<div class="wetter">${wetterBlock(a.layover)}</div>` : ""}
-        ${fuss.length ? `<div class="fuss">${fuss.join("")}</div>` : ""}
+        ${strecke ? html`<div class="strecke">${strecke}</div>` : ""}
+        ${wetter ? html`<div class="wetter">${wetter}</div>` : ""}
+        ${fuss.length ? html`<div class="fuss">${fuss}</div>` : ""}
       </ha-card>
-      ${this._css()}`;
+      ${this._css()}`.text;
   }
 
   _css() {
-    return `<style>
+    return html`<style>
       ha-card { padding: 16px 18px 14px; overflow: hidden;
                 transition: background .6s ease; }
       ha-card.dienst { background: linear-gradient(145deg,
