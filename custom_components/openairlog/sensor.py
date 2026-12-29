@@ -86,6 +86,8 @@ class DienstZeitSensor(OpenAirLogEntity, SensorEntity):
             "ankunft": u.get("ankunft"),
             "datum": u.get("datum"),
             "art": u.get("art"),
+            # True = der Dienst beginnt mit einem Flug als Passagier
+            "passagier": bool(u.get("passagier")),
             "briefing": u.get("beginn"),
             "vor_ort": u.get("vor_ort"),
             "briefing_minuten": u.get("briefing_minuten"),
@@ -108,6 +110,7 @@ class DienstZeitSensor(OpenAirLogEntity, SensorEntity):
                     "von": l.get("von"), "nach": l.get("nach"),
                     "ab": l.get("beginn"), "an": l.get("ende"),
                     "muster": l.get("muster"),
+                    "passagier": bool(l.get("passagier")),
                 }
                 for l in (u.get("legs") or [])
             ],

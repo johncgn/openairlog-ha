@@ -31,6 +31,10 @@ from .const import (
     CONF_STANDBY_MELDE_MIN,
     STANDARD_STANDBY_MELDE_MIN,
     CONF_CODES_RESERVE,
+    CONF_CODES_PASSAGIER,
+    CONF_PASSAGIER_MIN,
+    STANDARD_CODES_PASSAGIER,
+    STANDARD_PASSAGIER_MIN,
     STANDARD_BRIEFING_SIM_MIN,
     STANDARD_CODES_SIM,
     STANDARD_DEBRIEFING_SIM_MIN,
@@ -118,6 +122,7 @@ class OpenAirLogOptionsFlow(OptionsFlow):
             (CONF_DEBRIEFING_MIN, STANDARD_DEBRIEFING_MIN, 300),
             (CONF_BRIEFING_SIM_MIN, STANDARD_BRIEFING_SIM_MIN, 300),
             (CONF_DEBRIEFING_SIM_MIN, STANDARD_DEBRIEFING_SIM_MIN, 300),
+            (CONF_PASSAGIER_MIN, STANDARD_PASSAGIER_MIN, 300),
             (CONF_PUFFER_MIN, STANDARD_PUFFER_MIN, 180),
             (CONF_STANDBY_MELDE_MIN, STANDARD_STANDBY_MELDE_MIN, 600),
             (CONF_ANFAHRT_MIN, 0, 600),
@@ -136,7 +141,7 @@ class OpenAirLogOptionsFlow(OptionsFlow):
         if user_input is not None:
             daten = {**self._daten, **user_input}
             for feld in ("codes_frei", "codes_standby", "codes_schulung",
-                         CONF_CODES_SIM, CONF_CODES_WBT):
+                         CONF_CODES_SIM, CONF_CODES_WBT, CONF_CODES_PASSAGIER):
                 daten[feld] = _liste(daten.get(feld))
             # Ergaenzt die Lufthansa-Symbolliste um eigene Reserve-Codes
             daten[CONF_CODES_RESERVE] = _liste(daten.get(CONF_CODES_RESERVE))
@@ -144,7 +149,8 @@ class OpenAirLogOptionsFlow(OptionsFlow):
             daten[CONF_WETTER] = bool(daten.get(CONF_WETTER, STANDARD_WETTER))
             for feld in (CONF_BRIEFING_MIN, CONF_DEBRIEFING_MIN,
                          CONF_BRIEFING_SIM_MIN, CONF_DEBRIEFING_SIM_MIN,
-                         CONF_PUFFER_MIN, CONF_STANDBY_MELDE_MIN, CONF_ANFAHRT_MIN,
+                         CONF_PASSAGIER_MIN, CONF_PUFFER_MIN,
+                         CONF_STANDBY_MELDE_MIN, CONF_ANFAHRT_MIN,
                          CONF_HEIMWEG_MIN, CONF_TURNAROUND_MIN, CONF_TAGE_VORAUS,
                          CONF_TAGE_RUECK):
                 if feld in daten:
@@ -174,6 +180,8 @@ class OpenAirLogOptionsFlow(OptionsFlow):
                 _liste(o.get(CONF_CODES_SIM)) or STANDARD_CODES_SIM)): str,
             vol.Optional(CONF_CODES_WBT, default=", ".join(
                 _liste(o.get(CONF_CODES_WBT)) or STANDARD_CODES_WBT)): str,
+            vol.Optional(CONF_CODES_PASSAGIER, default=", ".join(
+                _liste(o.get(CONF_CODES_PASSAGIER)) or STANDARD_CODES_PASSAGIER)): str,
             vol.Optional(CONF_TAGE_VORAUS,
                          default=o.get(CONF_TAGE_VORAUS, STANDARD_TAGE_VORAUS)): vol.Coerce(int),
             vol.Optional(CONF_TAGE_RUECK,

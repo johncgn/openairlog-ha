@@ -26,6 +26,10 @@ from .const import (
     ART_FLUG,
     ART_SIM,
     CONF_BRIEFING_SIM_MIN,
+    CONF_CODES_PASSAGIER,
+    CONF_PASSAGIER_MIN,
+    STANDARD_CODES_PASSAGIER,
+    STANDARD_PASSAGIER_MIN,
     CONF_CODES_SIM,
     CONF_DEBRIEFING_SIM_MIN,
     CONF_PUFFER_MIN,
@@ -160,6 +164,11 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
             if erstes in eigene_codes or (tab and ist_simulator(erstes)):
                 return True
         return False
+
+    @staticmethod
+    def _ist_passagier(leg: dict, codes: set[str]) -> bool:
+        """Fliegt man auf diesem Abschnitt nur mit (Deadhead)?"""
+        return bool(leg.get("flugnummer")) and str(leg.get("code") or "").upper().strip() in codes
 
     @staticmethod
     def _uhr(wert: Any) -> str:
@@ -542,6 +551,9 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
             o.get(CONF_STANDBY_MELDE_MIN, STANDARD_STANDBY_MELDE_MIN)))
         anfahrt = timedelta(minutes=int(o.get(CONF_ANFAHRT_MIN, 0) or 0))
         codes_sim = self._codes(CONF_CODES_SIM, STANDARD_CODES_SIM)
+        codes_passagier = self._codes(CONF_CODES_PASSAGIER, STANDARD_CODES_PASSAGIER)
+        passagier_vorlauf = timedelta(minutes=int(
+            o.get(CONF_PASSAGIER_MIN, STANDARD_PASSAGIER_MIN)))
         turnaround = timedelta(minutes=int(o.get("turnaround_minuten", STANDARD_TURNAROUND_MIN)))
         basis = self._basis_codes(o.get("basis_flughafen")
                                   or (self.profil or {}).get("base_airport") or "")
@@ -575,6 +587,8 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
         fertig = []
         for u in umlaeufe:
             legs = u["legs"]
+            for leg in legs:
+                leg["passagier"] = self._ist_passagier(leg, codes_passagier)
             erster, letzter = legs[0], legs[-1]
             # Wie frueh man da sein muss, haengt von der Art des Dienstes ab:
             #   Flug       -> Briefing vor Abflug, kurzes Debriefing danach
@@ -598,6 +612,14 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
                 vorlauf = timedelta(0)
                 nachlauf = timedelta(0)
 
+            # Als Passagier zaehlt nur, wann man am Flughafen sein muss; nach
+            # einem Rueckflug als Passagier gibt es kein Debriefing.
+            puffer_u = puffer
+            if erster["passagier"]:
+                vorlauf, puffer_u = passagier_vorlauf, timedelta(0)
+            if letzter["passagier"]:
+                nachlauf = timedelta(0)
+
             beginn = erster["beginn"] - vorlauf
             # Der Puffer zaehlt NICHT zum Dienst - er sagt nur, wann man
             # vor Ort sein moechte, und verschiebt damit die Losfahrzeit.
@@ -617,9 +639,10 @@ class OpenAirLogCoordinator(DataUpdateCoordinator):
             elif bereitschaft == BEREITSCHAFT_AB_BEGINN:
                 vor_ort, puffer_min = beginn - puffer, int(puffer.total_seconds() // 60)
             else:
-                vor_ort, puffer_min = beginn - puffer, int(puffer.total_seconds() // 60)
+                vor_ort, puffer_min = beginn - puffer_u, int(puffer_u.total_seconds() // 60)
             fertig.append({
                 "art": art,
+                "passagier": erster["passagier"],
                 "beginn": beginn,
                 "bereitschaft": bereitschaft,
                 "vor_ort": vor_ort,

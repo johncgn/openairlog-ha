@@ -19,6 +19,8 @@ CONF_DEBRIEFING_SIM_MIN = "debriefing_sim_minuten"
 CONF_PUFFER_MIN = "puffer_minuten"
 CONF_STANDBY_MELDE_MIN = "standby_meldezeit_minuten"
 CONF_CODES_RESERVE = "codes_reserve_zuhause"
+CONF_PASSAGIER_MIN = "passagier_minuten"
+CONF_CODES_PASSAGIER = "codes_passagier"
 CONF_CODES_SIM = "codes_simulator"
 CONF_CODES_WBT = "codes_wbt"
 CONF_LH_TABELLE = "lufthansa_tabelle"
@@ -45,6 +47,11 @@ STANDARD_DEBRIEFING_MIN = 30
 # Simulator laeuft anders als ein Flug: Vor- UND Nachbereitung sind laenger.
 STANDARD_BRIEFING_SIM_MIN = 60
 STANDARD_DEBRIEFING_SIM_MIN = 60
+# Als Passagier zum Dienst (Deadhead): kein Briefing, kein Puffer und kein
+# Debriefing - nur diese Zeit vor Abflug am Flughafen. Gilt ausschliesslich
+# fuer Eintraege MIT Flugnummer, deren Dienstcode in der Liste steht.
+STANDARD_PASSAGIER_MIN = 60
+STANDARD_CODES_PASSAGIER = ["BT", "DH"]
 # Persoenlicher Sicherheitspuffer: So lange VOR dem Briefing moechte man da
 # sein. Zaehlt nicht zum Dienst, verschiebt aber die Losfahrzeit nach vorn -
 # und gilt auch fuer Bodendienste und Schulungen, wo es kein Briefing gibt.

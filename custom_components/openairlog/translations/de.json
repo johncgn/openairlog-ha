@@ -32,7 +32,8 @@
           "briefing_sim_minuten": "Simulator: Briefing davor",
           "debriefing_sim_minuten": "Simulator: Debriefing danach",
           "puffer_minuten": "Persönlicher Puffer (wie früh vor Ort sein?)",
-          "standby_meldezeit_minuten": "Standby: so lange nach Beginn am Flughafen sein"
+          "standby_meldezeit_minuten": "Standby: so lange nach Beginn am Flughafen sein",
+          "passagier_minuten": "Als Passagier (Deadhead): so lange vor Abflug am Flughafen"
         }
       },
       "codes": {
@@ -48,7 +49,8 @@
           "codes_wbt": "Codes für Web Based Training (von zuhause)",
           "lufthansa_tabelle": "Lufthansa-Symbolliste verwenden",
           "wetter_layover": "Wetter an den Layover-Orten anzeigen",
-          "codes_reserve_zuhause": "Zusätzliche Codes für Reserve zuhause (ohne Anreise)"
+          "codes_reserve_zuhause": "Zusätzliche Codes für Reserve zuhause (ohne Anreise)",
+          "codes_passagier": "Codes für Flüge als Passagier (Deadhead)"
         }
       },
       "lufthansa": {

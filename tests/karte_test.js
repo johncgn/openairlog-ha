@@ -54,6 +54,15 @@ const faelle = {
     [P + "losfahren"]: { state: iso(4.5), attributes: { richtung: "anfahrt" } },
     [P + "voraussichtlich_zuhause"]: zustand(iso(19)), ["binary_sensor.openairlog_test_im_dienst"]: zustand("off"),
   },
+  "Anreise als Passagier": {
+    [P + "nachster_dienst"]: dienst(20, { dienstcode: "BT", passagier: true, briefing: iso(20), vor_ort: iso(20), puffer_minuten: 0,
+      flugnummern: "OS222, OS215", legs: [
+        { flug: "OS222", von: "FRA", nach: "VIE", ab: iso(21), an: iso(22.5), passagier: true },
+        { flug: "SIM", von: "VIE", nach: "VIE", ab: iso(25), an: iso(29), passagier: false },
+        { flug: "OS215", von: "VIE", nach: "FRA", ab: iso(50), an: iso(51.5), passagier: true }] }),
+    [P + "losfahren"]: { state: iso(18), attributes: { richtung: "anfahrt" } },
+    [P + "voraussichtlich_zuhause"]: zustand(iso(53)), ["binary_sensor.openairlog_test_im_dienst"]: zustand("off"),
+  },
   "im Dienst": {
     [P + "nachster_dienst"]: dienst(200), [P + "dienstende"]: dienst(-3),
     [P + "losfahren"]: { state: iso(29), attributes: { richtung: "heimweg" } },
@@ -128,6 +137,11 @@ for (const [name, states] of Object.entries(faelle)) {
       for (const kaputt of ["Invalid Date", "NaN", "undefined", "null"]) {
         const text = html.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
         if (text.includes(kaputt)) throw new Error(`"${kaputt}" im Text`);
+      }
+      if (name === "Anreise als Passagier") {
+        if (html.includes("Briefing <b>")) throw new Error("Briefing trotz Passagierflug");
+        if (!html.includes("Am Flughafen <b>")) throw new Error("Zeit am Flughafen fehlt");
+        if (html.split(" · Passagier").length !== 3) throw new Error("Passagier-Kennung an falschen Abschnitten");
       }
       console.log(`ok    ${name} (${zone})`);
     } catch (e) {

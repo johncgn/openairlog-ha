@@ -227,7 +227,10 @@ class OpenAirLogCard extends HTMLElement {
     const abflug = d(a.abflug);
     const marken = [];
     if (puffer > 0 && vorOrt) marken.push(html`Vor Ort <b>${hhmm(vorOrt)}</b>`);
-    if (art === "boden") {
+    if (a.passagier) {
+      marken.push(html`Am Flughafen <b>${hhmm(vorOrt || briefing)}</b>`);
+      if (abflug) marken.push(html`Abflug <b>${hhmm(abflug)}</b>`);
+    } else if (art === "boden") {
       marken.push(html`Beginn <b>${hhmm(briefing)}</b>`);
     } else {
       marken.push(html`Briefing <b>${hhmm(briefing)}</b>`);
@@ -259,7 +262,7 @@ class OpenAirLogCard extends HTMLElement {
           <div class="leg">
             <div class="lz">${hhmm(ab)}</div>
             <div class="lp ort">${l.von || "?"}</div>
-            <div class="ll"><span class="lf">${l.flug || ""}</span></div>
+            <div class="ll"><span class="lf">${l.flug || ""}${l.passagier ? " · Passagier" : ""}</span></div>
             <div class="lp ort">${l.nach || "?"}</div>
             <div class="lz">${hhmm(an)}${nacht ? html`<sup>+1</sup>` : ""}</div>
           </div>`;
@@ -309,6 +312,7 @@ class OpenAirLogCard extends HTMLElement {
         <div class="unter">
           ${a.dienstcode ? html`<span class="chip k-${a.kategorie || "dienst"}">${a.dienstcode}</span>` : ""}
           ${a.flugnummern ? html`<span class="chip akzent">${a.flugnummern}</span>` : ""}
+          ${a.passagier ? html`<span class="chip">Anreise als Passagier</span>` : ""}
           ${legs.length > 1 ? html`<span class="chip">${legs.length} Abschnitte</span>` : ""}
           ${!legs.length && a.stationen ? html`<span class="chip">${a.stationen}</span>` : ""}
         </div>

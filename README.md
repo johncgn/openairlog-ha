@@ -139,6 +139,9 @@ du nicht zuhause bist. Genau der zählt für Heizung und Benachrichtigungen.
 * Der Umlauf beginnt mit dem **Briefing** und endet mit der Ankunft plus
   Debriefing. Beides gilt **nur vor und nach echten Flügen** — ein Bodendienst
   oder Simulator beginnt zur angesetzten Zeit.
+* Flüge **als Passagier** (Deadhead, Codes `BT` und `DH`) haben kein Briefing:
+  Es zählt nur eine einstellbare Zeit vor Abflug (Standard 60 min). Nach einem
+  Rückflug als Passagier entfällt das Debriefing.
 
 Beispiel aus einem echten Dienstplan:
 
@@ -180,13 +183,11 @@ Der Sensor „Losfahren" trägt sie zusätzlich als Attribute
 
 [![In Home Assistant öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=johncgn&repository=openairlog-ha&category=integration)
 
-Mit einem Klick auf den Knopf öffnet sich OpenAirLog direkt im Marketplace
-deines Home Assistant (ab 2026.11, früher HACS). Dort **herunterladen** und
-Home Assistant **neu starten**.
+1. In Home Assistant den **Marketplace** öffnen (ab 2026.11, früher HACS).
+2. Nach **OpenAirLog** suchen und die Integration **herunterladen**.
+3. Home Assistant **neu starten**.
 
-Ohne Knopf: Marketplace öffnen → oben rechts **⋮** → **Benutzerdefinierte
-Repositories** → `https://github.com/johncgn/openairlog-ha`, Kategorie
-**Integration**, hinzufügen → **OpenAirLog** herunterladen → neu starten.
+Oder direkt über den Knopf oben: Er öffnet OpenAirLog gleich im Marketplace.
 
 ## Einrichtung
 
@@ -205,6 +206,8 @@ gegen die API geprüft.
 |---|---|
 | Briefing / Debriefing | Zählt zum Dienst, nur vor und nach echten Flügen |
 | Weg zur Basis / nach Hause | Ergibt „Losfahren" und „Zurück zuhause" |
+| Als Passagier (Deadhead) | So lange vor Abflug am Flughafen, wenn man nur mitfliegt (Standard 60 min). Ersetzt Briefing und Puffer; nach der Rückkehr als Passagier entfällt das Debriefing |
+| Codes für Passagierflüge | Dienstcodes für Deadhead-Flüge (Standard `BT, DH`), gelten nur für Einträge mit Flugnummer |
 | Persönlicher Puffer | So lange vor Briefing bzw. Dienstbeginn möchte man vor Ort sein |
 | Standby-Meldezeit | So lange nach Beginn eines Standbys muss man am Flughafen sein (Standard 90 min) |
 | Umlauf-Grenze | Ab welcher Standzeit an der Basis ein neuer Dienst beginnt |
